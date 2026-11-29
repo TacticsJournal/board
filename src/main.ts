@@ -32,7 +32,7 @@ import {
 import type { BackgroundKind, BackgroundMeta } from './backgrounds.ts'
 import { decodeImageFile, importBroadcastShots, shotImportMessage } from './broadcast-import.ts'
 import { createTabPresence } from './tab-presence'
-import { IS_NATIVE_APP, nativeShareFile } from './native'
+import { BOARD_ORIGIN, IS_NATIVE_APP, boardFetch, nativeShareFile, syncNativeStatusBar } from './native'
 import * as entitlements from './entitlements'
 import {
   AssetQuotaError, ASSET_BUDGET_BYTES, ASSET_CATEGORIES, AssetCategory, UserAsset,
@@ -893,6 +893,9 @@ document.addEventListener('focusin', (e) => {
     })
   }, 300)
 })
+
+// The app has no browser bar above the page, so its styles clear the status bar.
+document.body.classList.toggle('nativeApp', IS_NATIVE_APP)
 
 const stageEl = document.querySelector<HTMLDivElement>('#stage')!
 const stageWrap = document.querySelector<HTMLDivElement>('.stageWrap')!
@@ -5643,9 +5646,9 @@ function makeCopyLink(body: HTMLElement) {
       try {
         if (scope === 'board') {
           await board.imagesReady()
-          url = await createBoardImportUrl(boardLinkName, newProjectFromBoard(source, boardLinkName), boardLinkPreview())
+          url = await createBoardImportUrl(boardLinkName, newProjectFromBoard(source, boardLinkName), boardLinkPreview(), BOARD_ORIGIN, boardFetch)
         } else {
-          url = await createProjectImportUrl(projectName, projectCopy)
+          url = await createProjectImportUrl(projectName, projectCopy, BOARD_ORIGIN, boardFetch)
         }
       } catch (error) {
         if (scope !== 'project' || !isAgentImportTooLarge(error)) throw error
@@ -7215,7 +7218,7 @@ settingsEl.innerHTML = `
           </div>
           <div class="feedbackField">
             <label class="feedbackLabel" for="fb-browser">Browser</label>
-            <input class="feedbackInput" id="fb-browser" type="text" name="browser" maxlength="120" required placeholder="For example, Safari 18 or Chrome 131">
+            <input class="feedbackInput" id="fb-browser" type="text" name="browser" maxlength="120" required placeholder="${IS_NATIVE_APP ? 'For example, the Board app' : 'For example, Safari 18 or Chrome 131'}">
           </div>
         </div>
         <input class="feedbackHoneypot" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -8089,12 +8092,12 @@ settingsEl.addEventListener('submit', (e) => {
     device: String(values.get('device') ?? ''),
     browser: String(values.get('browser') ?? ''),
     website: String(values.get('website') ?? ''),
-    page_url: window.location.origin + window.location.pathname,
+    page_url: BOARD_ORIGIN + window.location.pathname,
   }
   feedbackSending = true
   if (button) { button.disabled = true; button.textContent = 'Sending...' }
   setFeedbackStatus('Sending...', false)
-  fetch(FEEDBACK_ENDPOINT, {
+  boardFetch(FEEDBACK_ENDPOINT, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'omit',
@@ -8149,6 +8152,7 @@ let themeApplied = false
 function setThemeResolved(dark: boolean, selected: 'system' | 'light' | 'dark') {
   // same attribute tacticsjournal.com uses, so the palettes stay in sync
   document.documentElement.setAttribute('data-theme-resolved', dark ? 'dark' : 'light')
+  syncNativeStatusBar(dark)
   board.setDarkSurround(dark)
   themeIsDark = dark
   syncBoardToTheme(!themeApplied)

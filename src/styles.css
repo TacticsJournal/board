@@ -727,7 +727,7 @@ html[data-theme-resolved="dark"] .site-menu .site-menu-theme { --field-bg: #1112
    on the <svg>, and the Tabler ones, which carry it on the path inside. Set
    both, or the row reads at two weights. */
 .iconBtn svg * { stroke-width: 1.3; }
-@media (max-width: 400px) {
+@media (max-width: 480px) {
   /* Play joined the row, and a live board adds the camera: ten marks have to
      fit a 360pt phone, so the gap gives way with the width rather than the
      last mark falling off the edge. */
@@ -4926,3 +4926,16 @@ body.sideMode .panelDock.pickerOpen { bottom: calc(var(--bandH, 30px) + env(safe
   body.sideMode .panelDock { transition: opacity 160ms var(--ease-out, ease); }
   body.sideMode .panelDock.empty { transform: none; }
 }
+
+/* ---------- the iOS app ----------
+   The page runs to every edge of the screen, with no browser bar above it and
+   no site header, so whatever reaches the top has to clear the clock and the
+   Dynamic Island itself. A browser already does this, so none of it applies
+   there. */
+body.nativeApp .app,
+body.nativeApp .expSheet,
+body.nativeApp .seqPlayer { padding-top: env(safe-area-inset-top); }
+body.nativeApp .sheet:not(.setSheet) { max-height: min(88dvh, calc(100% - env(safe-area-inset-top))); }
+body.nativeApp .actionRow { border-top: 0; }
+/* It is already on the Home Screen. */
+body.nativeApp .mobileHomeHint { display: none; }

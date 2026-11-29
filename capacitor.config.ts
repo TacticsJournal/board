@@ -11,7 +11,6 @@ const config: CapacitorConfig = {
   ios: {
     contentInset: 'never',
     scrollEnabled: false,
-    backgroundColor: '#000000',
   },
 }
 
