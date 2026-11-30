@@ -58,7 +58,7 @@ test('the phone layout keeps its own rules', () => {
     const selector = line.trim()
     if (!selector || selector.startsWith('/*') || selector.startsWith('*') || selector.startsWith('@media')) continue
     if (!selector.includes('{')) continue
-    if (/^(\.workArea|\.boardArea|\.ctxDock|\.panelFold|\.railBtn|\.railFoot|html\[data-theme|body\.deskMode|body\.sideMode|body\.nativeApp)/.test(selector)) continue
+    if (/^(\.workArea|\.boardArea|\.ctxDock|\.panelFold|\.railBtn|\.railFoot|html\[data-theme|body\.deskMode|body\.sideMode)/.test(selector)) continue
     assert.fail(`desktop block touches a phone selector: ${selector}`)
   }
   assert.match(desk, /body\.deskMode\.lib-open \.stageWrap/)

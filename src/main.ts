@@ -32,7 +32,6 @@ import {
 import type { BackgroundKind, BackgroundMeta } from './backgrounds.ts'
 import { decodeImageFile, importBroadcastShots, shotImportMessage } from './broadcast-import.ts'
 import { createTabPresence } from './tab-presence'
-import { BOARD_ORIGIN, IS_NATIVE_APP, boardFetch, nativeShareFile, syncNativeStatusBar } from './native'
 import * as entitlements from './entitlements'
 import {
   AssetQuotaError, ASSET_BUDGET_BYTES, ASSET_CATEGORIES, AssetCategory, UserAsset,
@@ -656,7 +655,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 </div>
 <div class="app">
   <div class="appBanner hidden" id="appBanner" role="status" aria-live="polite"></div>
-  <header class="site-header"${BOARD_SELF_HOSTED || IS_NATIVE_APP ? ' hidden' : ''}>
+  <header class="site-header"${BOARD_SELF_HOSTED ? ' hidden' : ''}>
     <a href="https://tacticsjournal.com/" class="site-logo" aria-label="Tactics Journal home">
       <img src="${tjLogoSrc}" alt="Tactics Journal" />
     </a>
@@ -893,9 +892,6 @@ document.addEventListener('focusin', (e) => {
     })
   }, 300)
 })
-
-// The app has no browser bar above the page, so its styles clear the status bar.
-document.body.classList.toggle('nativeApp', IS_NATIVE_APP)
 
 const stageEl = document.querySelector<HTMLDivElement>('#stage')!
 const stageWrap = document.querySelector<HTMLDivElement>('.stageWrap')!
@@ -4763,10 +4759,6 @@ board.onShapeDrawn = () => {
 /* ---------- topbar actions ---------- */
 
 function download(name: string, href: string) {
-  if (IS_NATIVE_APP) {
-    void nativeShareFile(href, name).then(ok => { if (!ok) showToast('Could not export. Try again.') })
-    return
-  }
   const a = document.createElement('a')
   a.download = name
   a.href = href
@@ -4790,8 +4782,6 @@ function exportPng(url = board.exportPng()) {
   const filename = store.scene.pitch === 'classic'
     ? 'Pitch - Board Tactics Journal.png'
     : 'tactics-board.png'
-  // the app has no downloads; its share sheet offers Save Image and Files
-  if (IS_NATIVE_APP) { download(filename, url); return }
   // share sheet on devices that support it (iOS/Android); only fall back
   // to a download when sharing is unavailable or refused - never after a cancel
   if (navigator.share && (navigator as any).canShare) {
@@ -5646,9 +5636,9 @@ function makeCopyLink(body: HTMLElement) {
       try {
         if (scope === 'board') {
           await board.imagesReady()
-          url = await createBoardImportUrl(boardLinkName, newProjectFromBoard(source, boardLinkName), boardLinkPreview(), BOARD_ORIGIN, boardFetch)
+          url = await createBoardImportUrl(boardLinkName, newProjectFromBoard(source, boardLinkName), boardLinkPreview())
         } else {
-          url = await createProjectImportUrl(projectName, projectCopy, BOARD_ORIGIN, boardFetch)
+          url = await createProjectImportUrl(projectName, projectCopy)
         }
       } catch (error) {
         if (scope !== 'project' || !isAgentImportTooLarge(error)) throw error
@@ -7218,7 +7208,7 @@ settingsEl.innerHTML = `
           </div>
           <div class="feedbackField">
             <label class="feedbackLabel" for="fb-browser">Browser</label>
-            <input class="feedbackInput" id="fb-browser" type="text" name="browser" maxlength="120" required placeholder="${IS_NATIVE_APP ? 'For example, the Board app' : 'For example, Safari 18 or Chrome 131'}">
+            <input class="feedbackInput" id="fb-browser" type="text" name="browser" maxlength="120" required placeholder="For example, Safari 18 or Chrome 131">
           </div>
         </div>
         <input class="feedbackHoneypot" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -8092,12 +8082,12 @@ settingsEl.addEventListener('submit', (e) => {
     device: String(values.get('device') ?? ''),
     browser: String(values.get('browser') ?? ''),
     website: String(values.get('website') ?? ''),
-    page_url: BOARD_ORIGIN + window.location.pathname,
+    page_url: window.location.origin + window.location.pathname,
   }
   feedbackSending = true
   if (button) { button.disabled = true; button.textContent = 'Sending...' }
   setFeedbackStatus('Sending...', false)
-  boardFetch(FEEDBACK_ENDPOINT, {
+  fetch(FEEDBACK_ENDPOINT, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'omit',
@@ -8152,7 +8142,6 @@ let themeApplied = false
 function setThemeResolved(dark: boolean, selected: 'system' | 'light' | 'dark') {
   // same attribute tacticsjournal.com uses, so the palettes stay in sync
   document.documentElement.setAttribute('data-theme-resolved', dark ? 'dark' : 'light')
-  syncNativeStatusBar(dark)
   board.setDarkSurround(dark)
   themeIsDark = dark
   syncBoardToTheme(!themeApplied)

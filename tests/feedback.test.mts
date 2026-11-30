@@ -44,14 +44,14 @@ test('the feedback row icon is the Iconify tabler:message-report body', () => {
 
 test('feedback posts only what the reader typed, with no cookies or referrer', () => {
   assert.match(main, /const FEEDBACK_ENDPOINT = 'https:\/\/tacticsjournal\.com\/api\/feedback'/)
-  const start = main.indexOf('boardFetch(FEEDBACK_ENDPOINT')
+  const start = main.indexOf('fetch(FEEDBACK_ENDPOINT')
   assert.ok(start > -1)
   const call = main.slice(start, main.indexOf('})', start))
   assert.match(call, /credentials: 'omit'/)
   assert.match(call, /referrerPolicy: 'no-referrer'/)
   assert.doesNotMatch(main, /credentials: 'include'/)
   // The page goes as origin and path only: never the query or hash, which can hold a link id.
-  assert.match(main, /page_url: BOARD_ORIGIN \+ window\.location\.pathname,/)
+  assert.match(main, /page_url: window\.location\.origin \+ window\.location\.pathname,/)
   assert.doesNotMatch(main, /page_url: window\.location\.href/)
   const body = main.slice(main.lastIndexOf('const payload', start), start)
   const keys = [...body.matchAll(/^\s+([a-z_]+): /gm)].map(match => match[1]).sort()
