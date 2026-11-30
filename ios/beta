@@ -1,12 +1,7 @@
 #!/usr/bin/env bash
-# Builds Board for iPhone and iPad from GitHub's main branch and uploads it to
-# TestFlight for internal testers.
-#   ./beta upload:false    only builds it
-#   ./beta branch:NAME     builds another branch that is on GitHub
+# Builds Board from origin/main, uploads it, submits it for beta review and
+# sends it to every external tester group. Run it by hand; nothing runs it after
+# a merge. ./beta upload:false only builds it.
 set -euo pipefail
 cd "$(dirname "$0")"
-# macOS's own Ruby is too old for the locked Bundler; use Homebrew's.
-[[ ! -d /opt/homebrew/opt/ruby/bin ]] || export PATH="/opt/homebrew/opt/ruby/bin:$PATH"
-export FASTLANE_OPT_OUT_USAGE=YES FASTLANE_SKIP_UPDATE_CHECK=1 FASTLANE_HIDE_CHANGELOG=1
-[[ -d vendor/bundle ]] || bundle install --quiet
-exec bundle exec fastlane ios beta "$@"
+exec fastlane/run ios beta "$@"

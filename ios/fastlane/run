@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Runs fastlane with Homebrew's Ruby, which isn't always on the PATH (macOS's own is too old), and installs the gems in
+# Gemfile.lock if any are missing. An update to Ruby or macOS can mean they have to be built again.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+ruby=/opt/homebrew/opt/ruby/bin
+[ -x "$ruby/bundle" ] || { echo "This needs Homebrew's Ruby: brew install ruby" >&2; exit 1; }
+export PATH="$ruby:$PATH" BUNDLE_FROZEN=true
+export FASTLANE_OPT_OUT_USAGE=YES FASTLANE_SKIP_UPDATE_CHECK=1 FASTLANE_HIDE_CHANGELOG=1
+bundle check >/dev/null 2>&1 || bundle install
+exec bundle exec fastlane "$@"

@@ -52,12 +52,15 @@ If `testLandscape` times out waiting for the screen to turn, restart the simulat
 ## TestFlight
 
 ```bash
-ios/beta                # build main and upload it for internal testers
-ios/beta branch:NAME    # build another branch instead, without merging it
-ios/beta upload:false   # only build it, into a temporary folder
+ios/alpha               # build main and upload it for internal testers
+ios/beta                # the same, then beta review and every external tester group
+ios/alpha upload:false  # only build it, into a temporary folder; beta takes it too
+ios/alpha branch:NAME   # build another branch instead, without merging it
 ```
 
-Run it in a terminal, because it asks for the signing keychain's password. It builds what is on GitHub, in a temporary worktree, whatever the local checkout looks like. The build number is the branch's commit count. If App Store Connect already has that number, run `BUILD_NUMBER=… ios/beta` with a higher one. The version is `MARKETING_VERSION` in `ios/project.yml`; run `npm run ios:project` after changing it.
+It works the way Divernote's `ios/alpha` and `ios/beta` do. Run it in a terminal, because it asks for the signing keychain's password. It builds what is on GitHub, in a temporary worktree, whatever the local checkout looks like. The build number is the branch's commit count; if App Store Connect already has it, the export raises it past the latest upload. `BUILD_NUMBER=… ios/alpha` overrides it. The version is `MARKETING_VERSION` in `ios/project.yml`; run `npm run ios:project` after changing it.
+
+What to Test is `ios/fastlane/what-to-test.txt`, plus a line for each merge that touched `ios/` since the last upload.
 
 The archive is built unsigned and signed on export, so it needs no registered device. Signing uses the Apple Distribution certificate in Divernote's `divernote-signing.keychain` and an App Store profile named **Board**.
 
@@ -69,9 +72,10 @@ Set up once:
 2. Make the profile: Profiles → + → App Store Connect → `com.tacticsjournal.board` → the Apple Distribution certificate. Name it `Board`, download it and double-click it.
 3. In App Store Connect, create an iOS app record for `com.tacticsjournal.board`. Its name must be free on the App Store; the name under the icon stays Board.
 4. In that app's TestFlight tab, add an internal group with automatic distribution and add the testers.
-5. Install the upload command: `sudo ios/upload-broker/install-upload`.
+5. Install the upload command: `sudo ios/upload-broker/install-upload`. Run it again when `board-upload` changes.
+6. For `ios/beta`, add an external tester group in TestFlight. The first external build waits for Beta App Review.
 
-Internal testing skips Beta App Review. Builds expire after 90 days.
+Internal builds skip Beta App Review. Builds expire after 90 days.
 
 ## App Store details
 

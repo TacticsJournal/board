@@ -1,0 +1,6 @@
+Board is a tactics board for iPhone and iPad. Please try:
+- Adding, moving and editing players, text, arrows and zones.
+- Pinching to zoom, undo and redo, and turning the phone or iPad sideways.
+- Saving boards, closing the app and opening it again. They should still be there.
+- Sharing or exporting a board, and adding a photo.
+- Settings, and sending feedback.

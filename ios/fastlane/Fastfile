@@ -2,7 +2,8 @@ require "tmpdir"
 
 default_platform(:ios)
 
-# board-upload only accepts builds from here.
+# The upload broker (board-upload, see upload-broker/) only accepts
+# com.tacticsjournal.board builds from here.
 BUILDS_DIR = File.expand_path("~/board-builds")
 
 # Divernote's keychain: it holds only the team's Apple Distribution identity, so
@@ -17,6 +18,46 @@ BUNDLE_ID = "com.tacticsjournal.board"
 # has none.
 PROFILE = "Board"
 
+WHAT_TO_TEST = "ios/fastlane/what-to-test.txt"
+# Only merges that touched the iOS app are listed in What to Test.
+CHANGED_PATHS = %w[ios].freeze
+
+# TestFlight refuses What to Test over 4000 characters.
+WHAT_TO_TEST_LIMIT = 4000
+
+# Both lanes ship the same app, so they share one record of the last upload.
+def last_shipped_file
+  File.join(BUILDS_DIR, "last.commit")
+end
+
+def last_shipped(repo, head)
+  return nil unless File.exist?(last_shipped_file)
+  commit = File.read(last_shipped_file).strip
+  system("git", "-C", repo, "merge-base", "--is-ancestor", commit, head, err: File::NULL) ? commit : nil
+end
+
+# One line per merge into main since `since`: a merged PR's title, otherwise
+# the commit's subject.
+def changes_since(repo, since, head)
+  return [] unless since
+  log = `git -C #{repo.shellescape} log --first-parent --format=%s%x1f%b%x1e #{since}..#{head} -- #{CHANGED_PATHS.map(&:shellescape).join(" ")}`
+  log.split("\x1e").map(&:strip).reject(&:empty?).map do |entry|
+    subject, body = entry.split("\x1f", 2)
+    title = body.to_s.lines.map(&:strip).find { |l| !l.empty? } if subject.start_with?("Merge pull request")
+    title || subject
+  end
+end
+
+def what_to_test(changes, notes)
+  changes = changes.dup
+  loop do
+    return notes if changes.empty?
+    text = "New in this build:\n#{changes.map { |c| "- #{c}" }.join("\n")}\n\n#{notes}"
+    return text if text.length <= WHAT_TO_TEST_LIMIT
+    changes.pop
+  end
+end
+
 # Profiles are signed, and can be binary plists inside, so decode each one.
 def profile_installed?(name, app_id)
   folders = ["~/Library/Developer/Xcode/UserData/Provisioning Profiles", "~/Library/MobileDevice/Provisioning Profiles"]
@@ -30,8 +71,19 @@ def profile_installed?(name, app_id)
 end
 
 platform :ios do
-  desc "Build Board from GitHub and upload it to TestFlight. upload:false only builds it; branch:NAME builds a branch other than main."
+  desc "Build Board from origin/main and upload it for internal testers. upload:false only builds it; branch:NAME builds another branch."
+  lane :alpha do |options|
+    ship(options.merge(audience: "internal"))
+  end
+
+  desc "Build Board from origin/main, upload it and send it to external testers. upload:false only builds it."
   lane :beta do |options|
+    # A branch is for trying something before it merges, so only internal testers get one.
+    UI.user_error!("beta only builds main; use alpha for a branch") if options[:branch]
+    ship(options.merge(audience: "external"))
+  end
+
+  private_lane :ship do |options|
     upload = options[:upload] != false
     branch = options[:branch] || "main"
     unless File.exist?(SIGNING_KEYCHAIN)
@@ -52,13 +104,17 @@ platform :ios do
     commit = sh("git", "-C", repo, "rev-parse", "FETCH_HEAD", log: false).strip
 
     # The commit count is normally a new build number. If App Store Connect
-    # already has it, set a higher one with BUILD_NUMBER.
+    # already has it, Xcode's export raises it past the latest upload.
+    # BUILD_NUMBER overrides it.
     build = ENV["BUILD_NUMBER"] || sh("git", "-C", repo, "rev-list", "--count", commit, log: false).strip
 
     FileUtils.mkdir_p(BUILDS_DIR)
-    output_dir = upload ? BUILDS_DIR : Dir.mktmpdir("board-beta-ipa")
-    worktree = Dir.mktmpdir("board-beta")
+    output_dir = upload ? BUILDS_DIR : Dir.mktmpdir("board-ios-ipa")
+    worktree = Dir.mktmpdir("board-ios")
     sh("git", "-C", repo, "worktree", "add", "--detach", worktree, commit)
+    notes_source = File.join(worktree, WHAT_TO_TEST)
+    notes = File.exist?(notes_source) ? File.read(notes_source).strip : ""
+    changes = changes_since(repo, last_shipped(repo, commit), commit)
     begin
       # security prompts on the terminal, so the password never passes through
       # fastlane. The keychain is locked again below, whatever happens.
@@ -108,9 +164,14 @@ platform :ios do
     ipa = renamed
 
     if upload
-      # The App Store Connect key stays root-only; the broker uploads with it.
-      sh("board-upload", ipa)
-      UI.success("Board build #{build} (#{commit[0, 7]}) uploaded to TestFlight")
+      # The App Store Connect key stays root-only; the broker uploads with it,
+      # sets What to Test and, for "external", sends the build to those groups.
+      UI.user_error!("#{WHAT_TO_TEST} is empty") if notes.empty?
+      notes_file = File.join(File.dirname(ipa), "Board-#{build}.txt")
+      File.write(notes_file, what_to_test(changes, notes))
+      sh("board-upload", ipa, notes_file, options[:audience])
+      File.write(last_shipped_file, "#{commit}\n")
+      UI.success("Build #{build} (#{commit[0, 7]}) of Board uploaded for #{options[:audience]} testers")
     else
       UI.success("Board build #{build} (#{commit[0, 7]}) built at #{ipa}")
     end
