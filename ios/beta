@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Builds Board from origin/main, uploads it, submits it for beta review and
+# sends it to every external tester group. Run it by hand; nothing runs it after
+# a merge. ./beta upload:false only builds it.
+set -euo pipefail
+cd "$(dirname "$0")"
+exec fastlane/run ios beta "$@"

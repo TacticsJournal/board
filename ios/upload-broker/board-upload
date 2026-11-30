@@ -1,0 +1,291 @@
+#!/usr/bin/env bash
+# Uploads a Board build that ios/alpha or ios/beta signed to App Store Connect,
+# sets What to Test and, for "external", submits it for beta review and adds it
+# to every external tester group. A copy of Divernote's divernote-upload for
+# com.tacticsjournal.board. Installed root-only at /usr/local/sbin/board-upload by
+# ios/upload-broker/install-upload; it reads the same App Store Connect key in
+# /etc/agent-secrets, which never leaves its root-only file.
+#
+#   board-upload ~/board-builds/Board-N.ipa ~/board-builds/Board-N.txt internal|external
+set -euo pipefail
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+
+readonly KEY_FILE=/etc/agent-secrets/xcode.secret
+readonly KEY_ID_FILE=/etc/agent-secrets/xcode-key-id.secret
+readonly ISSUER_FILE=/etc/agent-secrets/xcode-issuer-id.secret
+readonly BUILD_ROOT=/Users/kyleboas/board-builds
+readonly OWNER_UID=503
+# The Board app. Both lanes may use it; beta also sends it to external testers.
+readonly BUNDLE_ID=com.tacticsjournal.board
+# A Board build is about ten megabytes. The bound exists so a wrong path cannot
+# become a long upload.
+readonly MAX_BYTES=209715200
+
+if [[ "${EUID}" -ne 0 ]]; then
+  echo "board-upload must run through its sudo wrapper" >&2
+  exit 1
+fi
+if [[ "$#" -lt 1 || "$#" -gt 3 ]]; then
+  echo "Usage: board-upload <path to .ipa> [<path to what-to-test .txt> [internal|external]]" >&2
+  exit 64
+fi
+
+ipa="$1"
+notes="${2:-}"
+# Internal unless external is asked for by name.
+audience="${3:-internal}"
+[[ "$audience" == internal || "$audience" == external ]] || { echo "The audience must be internal or external" >&2; exit 64; }
+[[ "$audience" == internal || -n "$notes" ]] || { echo "External testers need What to Test" >&2; exit 64; }
+# Each argument is a path under the build folder, never a flag altool could act on.
+check_path() {
+  local path="$1" suffix="$2"
+  case "$path" in
+    -*) echo "board-upload takes build paths, not options" >&2; exit 64 ;;
+  esac
+  [[ "$path" == /* ]] || { echo "The path must be absolute: $path" >&2; exit 64; }
+  [[ "$path" != *..* ]] || { echo "The path must not contain '..': $path" >&2; exit 64; }
+  [[ "$path" == *"$suffix" ]] || { echo "Expected a $suffix file: $path" >&2; exit 64; }
+  [[ "$path" == "$BUILD_ROOT"/* ]] || { echo "The file must live under $BUILD_ROOT: $path" >&2; exit 64; }
+  [[ ! -L "$path" ]] || { echo "Refusing to read through a symbolic link: $path" >&2; exit 1; }
+  [[ -f "$path" ]] || { echo "The file does not exist: $path" >&2; exit 1; }
+}
+check_path "$ipa" .ipa
+[[ -z "$notes" ]] || check_path "$notes" .txt
+
+/usr/bin/python3 - "$ipa" "$OWNER_UID" "$MAX_BYTES" <<'PY'
+import os, stat, sys
+path, owner, limit = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+info = os.stat(path, follow_symlinks=False)
+if not stat.S_ISREG(info.st_mode):
+    raise SystemExit("The build must be a regular file")
+if info.st_uid not in (0, owner):
+    raise SystemExit("The build belongs to another account")
+if not 0 < info.st_size <= limit:
+    raise SystemExit("The build is empty or larger than the approved limit")
+PY
+
+for secret in "$KEY_FILE" "$KEY_ID_FILE" "$ISSUER_FILE"; do
+  if [[ ! -f "$secret" || -L "$secret" ]]; then
+    echo "Missing secret: $secret" >&2
+    echo "Save all three: sudo secret global xcode - < AuthKey_XXXXXXXXXX.p8" >&2
+    echo "               sudo secret global xcode-key-id XXXXXXXXXX" >&2
+    echo "               sudo secret global xcode-issuer-id <uuid>" >&2
+    exit 1
+  fi
+  /usr/bin/python3 - "$secret" <<'PY'
+import os, stat, sys
+path = sys.argv[1]
+info = os.stat(path, follow_symlinks=False)
+if info.st_uid != 0 or stat.S_IMODE(info.st_mode) != 0o600:
+    raise SystemExit(f"{path} must be root-owned with mode 0600")
+if not 0 < info.st_size <= 8192:
+    raise SystemExit(f"{path} has an invalid size")
+PY
+done
+
+# The key is read as a file by altool; only its shape is checked here, so the
+# private key never passes through this script or its environment.
+/usr/bin/grep -q 'BEGIN PRIVATE KEY' "$KEY_FILE" || {
+  echo "The stored xcode secret is not an App Store Connect private key" >&2
+  exit 1
+}
+
+IFS= read -r key_id < "$KEY_ID_FILE" || true
+IFS= read -r issuer < "$ISSUER_FILE" || true
+[[ "$key_id" =~ ^[A-Z0-9]{8,12}$ ]] || { echo "The stored key ID is invalid" >&2; exit 1; }
+[[ "$issuer" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || {
+  echo "The stored issuer ID is invalid" >&2
+  exit 1
+}
+
+# altool writes state into a home directory. A private one per run keeps it out
+# of both root's and the caller's.
+run_home="$(/usr/bin/mktemp -d /private/tmp/board-upload.XXXXXX)"
+trap 'rm -rf "$run_home"' EXIT
+chmod 0700 "$run_home"
+
+# The build's own Info.plist names what App Store Connect will call it, so the
+# notes go to the build that was uploaded, whatever the file is named.
+read -r bundle_id build_number < <(/usr/bin/python3 - "$ipa" <<'PY'
+import plistlib, re, sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as z:
+    names = [n for n in z.namelist() if re.fullmatch(r"Payload/[^/]+\.app/Info\.plist", n)]
+    if len(names) != 1:
+        raise SystemExit("The build has no single app Info.plist")
+    info = plistlib.loads(z.read(names[0]))
+print(info.get("CFBundleIdentifier", ""), info.get("CFBundleVersion", ""))
+PY
+)
+[[ "$bundle_id" == "$BUNDLE_ID" ]] || { echo "The build is $bundle_id, not the Board app" >&2; exit 1; }
+[[ "$build_number" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]] || { echo "The build number is invalid: $build_number" >&2; exit 1; }
+
+# The notes are copied into the private folder once, so the text checked here
+# is the text sent.
+if [[ -n "$notes" ]]; then
+  /usr/bin/python3 - "$notes" "$OWNER_UID" "$run_home/notes.txt" <<'PY'
+import os, stat, sys
+path, owner, copy = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+info = os.fstat(fd)
+if not stat.S_ISREG(info.st_mode):
+    raise SystemExit("The notes must be a regular file")
+if info.st_uid not in (0, owner):
+    raise SystemExit("The notes belong to another account")
+with os.fdopen(fd, "rb") as f:
+    raw = f.read(16385)
+try:
+    text = raw.decode("utf-8").strip()
+except UnicodeDecodeError:
+    raise SystemExit("The notes must be UTF-8 text")
+# App Store Connect's limit for What to Test.
+if not 0 < len(text) <= 4000:
+    raise SystemExit("The notes must be 1 to 4000 characters")
+with open(copy, "w", encoding="utf-8") as f:
+    f.write(text)
+PY
+fi
+
+echo "Uploading $ipa ($bundle_id $build_number) to App Store Connect as key $key_id"
+/usr/bin/env -i \
+  PATH=/usr/bin:/bin \
+  HOME="$run_home" \
+  /usr/bin/xcrun altool --upload-app \
+    --file "$ipa" \
+    --type ios \
+    --apiKey "$key_id" \
+    --apiIssuer "$issuer" \
+    --p8-file-path "$KEY_FILE"
+
+[[ -n "$notes" ]] || exit 0
+
+# After the upload: wait for App Store Connect to process the build, set its
+# What to Test, add it to every external tester group and submit it for beta
+# review. The JWT is signed by openssl reading the key file, so the private key
+# never passes through Python either.
+echo "Waiting for App Store Connect to process build $build_number"
+/usr/bin/env -i \
+  PATH=/usr/bin:/bin \
+  HOME="$run_home" \
+  /usr/bin/python3 -I - "$KEY_FILE" "$key_id" "$issuer" "$bundle_id" "$build_number" "$run_home/notes.txt" "$audience" <<'PY'
+import base64, json, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+
+key_file, key_id, issuer, bundle_id, build_number, notes_path, audience = sys.argv[1:]
+with open(notes_path, encoding="utf-8") as f:
+    notes = f.read()
+API = "https://api.appstoreconnect.apple.com/v1"
+LOCALE = "en-US"
+# Processing usually takes 5 to 15 minutes.
+PROCESSING_LIMIT = 60 * 60
+
+def b64(data):
+    return base64.urlsafe_b64encode(data).rstrip(b"=")
+
+def der_to_raw(der):
+    # openssl writes an ECDSA signature as DER; JWT wants r and s, 32 bytes each.
+    def integer(at):
+        if der[at] != 0x02:
+            raise SystemExit("Unexpected signature format")
+        length = der[at + 1]
+        value = der[at + 2:at + 2 + length].lstrip(b"\0")
+        return value.rjust(32, b"\0"), at + 2 + length
+    start = 3 if der[1] == 0x81 else 2
+    r, at = integer(start)
+    s, _ = integer(at)
+    return r + s
+
+def token():
+    now = int(time.time())
+    header = b64(json.dumps({"alg": "ES256", "kid": key_id, "typ": "JWT"}).encode())
+    claims = b64(json.dumps({"iss": issuer, "iat": now, "exp": now + 600, "aud": "appstoreconnect-v1"}).encode())
+    signing_input = header + b"." + claims
+    der = subprocess.run(["/usr/bin/openssl", "dgst", "-sha256", "-sign", key_file],
+                         input=signing_input, capture_output=True, check=True).stdout
+    return (signing_input + b"." + b64(der_to_raw(der))).decode()
+
+def call(method, path, body=None, query=None):
+    url = API + path + ("?" + urllib.parse.urlencode(query) if query else "")
+    data = json.dumps(body).encode() if body is not None else None
+    request = urllib.request.Request(url, data=data, method=method, headers={
+        "Authorization": "Bearer " + token(), "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            raw = response.read()
+            return response.status, json.loads(raw) if raw else {}
+    except urllib.error.HTTPError as error:
+        raw = error.read()
+        try:
+            return error.code, json.loads(raw)
+        except ValueError:
+            return error.code, {"errors": [{"detail": raw.decode(errors="replace")[:300]}]}
+
+def ok(result, what, also=()):
+    status, body = result
+    if status < 300 or status in also:
+        return body
+    details = "; ".join(e.get("detail") or e.get("title", "") for e in body.get("errors", []))
+    raise SystemExit(f"Uploaded, but could not {what} (HTTP {status}): {details}. Finish it in App Store Connect.")
+
+apps = ok(call("GET", "/apps", query={"filter[bundleId]": bundle_id}), "find the app")["data"]
+if len(apps) != 1:
+    raise SystemExit(f"Uploaded, but App Store Connect has no single app {bundle_id}")
+app_id = apps[0]["id"]
+
+# The build shows up a few minutes after the upload, then processes.
+deadline = time.time() + PROCESSING_LIMIT
+state = None
+while True:
+    builds = ok(call("GET", "/builds", query={
+        "filter[app]": app_id, "filter[version]": build_number,
+        "filter[preReleaseVersion.platform]": "IOS", "limit": "1"}), "look up the build")["data"]
+    if builds:
+        build_id = builds[0]["id"]
+        new_state = builds[0]["attributes"]["processingState"]
+        if new_state != state:
+            print(f"Build {build_number}: {new_state}", flush=True)
+            state = new_state
+        if state == "VALID":
+            break
+        if state in ("FAILED", "INVALID"):
+            raise SystemExit(f"App Store Connect rejected build {build_number} ({state})")
+    if time.time() > deadline:
+        raise SystemExit(f"Uploaded, but build {build_number} was still not processed after an hour. Finish it in App Store Connect.")
+    time.sleep(30)
+
+localizations = ok(call("GET", f"/builds/{build_id}/betaBuildLocalizations"), "read What to Test")["data"]
+existing = next((l for l in localizations if l["attributes"]["locale"] == LOCALE), None)
+if existing:
+    ok(call("PATCH", f"/betaBuildLocalizations/{existing['id']}", {"data": {
+        "type": "betaBuildLocalizations", "id": existing["id"],
+        "attributes": {"whatsNew": notes}}}), "set What to Test")
+else:
+    ok(call("POST", "/betaBuildLocalizations", {"data": {
+        "type": "betaBuildLocalizations",
+        "attributes": {"locale": LOCALE, "whatsNew": notes},
+        "relationships": {"build": {"data": {"type": "builds", "id": build_id}}}}}), "set What to Test")
+print("Set What to Test", flush=True)
+
+# Internal testers already get every build; external groups get it here, when asked.
+if audience != "external":
+    print("Internal testers have the build")
+    sys.exit(0)
+
+groups = ok(call("GET", f"/apps/{app_id}/betaGroups", query={"limit": "200"}), "list tester groups")["data"]
+external = [g for g in groups if not g["attributes"].get("isInternalGroup")]
+if not external:
+    print("No external tester groups; internal testers have the build")
+    sys.exit(0)
+
+# Submitting first lets Apple review while the groups are added. A build that
+# is already submitted or approved answers 409, which is fine.
+ok(call("POST", "/betaAppReviewSubmissions", {"data": {
+    "type": "betaAppReviewSubmissions",
+    "relationships": {"build": {"data": {"type": "builds", "id": build_id}}}}}),
+   "submit the build for beta review", also=(409,))
+print("Submitted for beta review", flush=True)
+
+for group in external:
+    ok(call("POST", f"/betaGroups/{group['id']}/relationships/builds",
+            {"data": [{"type": "builds", "id": build_id}]}),
+       f"add the build to {group['attributes']['name']}")
+    print(f"Added to {group['attributes']['name']}", flush=True)
+PY

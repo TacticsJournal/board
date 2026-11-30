@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Builds Board from origin/main and uploads it to TestFlight for internal
+# testers. ./alpha upload:false only builds it; ./alpha branch:NAME builds
+# another branch that is on GitHub.
+set -euo pipefail
+cd "$(dirname "$0")"
+exec fastlane/run ios alpha "$@"

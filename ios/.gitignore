@@ -1,13 +1,10 @@
-App/build
-App/Pods
-App/output
-App/App/public
+build
 DerivedData
 xcuserdata
 
-# Cordova plugins for Capacitor
-capacitor-cordova-ios-plugins
-
-# Generated Config files
-App/App/capacitor.config.json
-App/App/config.xml
+# fastlane
+vendor/
+.bundle/*
+!.bundle/config
+fastlane/report.xml
+fastlane/README.md
