@@ -1,0 +1,118 @@
+require "tmpdir"
+
+default_platform(:ios)
+
+# board-upload only accepts builds from here.
+BUILDS_DIR = File.expand_path("~/board-builds")
+
+# Divernote's keychain: it holds only the team's Apple Distribution identity, so
+# a build over SSH never needs the login keychain unlocked.
+SIGNING_KEYCHAIN = File.expand_path("~/Library/Keychains/divernote-signing.keychain-db")
+
+SCHEME = "Board"
+TEAM_ID = "45XN58SH64"
+BUNDLE_ID = "com.tacticsjournal.board"
+# Made on developer.apple.com and installed by double-clicking it (see
+# docs/ios.md): automatic signing needs an Apple account in Xcode, and this Mac
+# has none.
+PROFILE = "Board"
+
+# Profiles are signed, and can be binary plists inside, so decode each one.
+def profile_installed?(name, app_id)
+  folders = ["~/Library/Developer/Xcode/UserData/Provisioning Profiles", "~/Library/MobileDevice/Provisioning Profiles"]
+  folders.flat_map { |f| Dir[File.join(File.expand_path(f), "*.mobileprovision")] }.any? do |file|
+    plist = IO.popen(["security", "cms", "-D", "-i", file], err: File::NULL, &:read)
+    next false if plist.empty?
+    profile = Plist.parse_xml(plist)
+    profile && profile["Name"] == name && profile.dig("Entitlements", "application-identifier") == app_id &&
+      profile["ExpirationDate"].to_time > Time.now
+  end
+end
+
+platform :ios do
+  desc "Build Board from GitHub and upload it to TestFlight. upload:false only builds it; branch:NAME builds a branch other than main."
+  lane :beta do |options|
+    upload = options[:upload] != false
+    branch = options[:branch] || "main"
+    unless File.exist?(SIGNING_KEYCHAIN)
+      UI.user_error!("#{SIGNING_KEYCHAIN} is missing; see Divernote's ios/README.md")
+    end
+
+    # Check the one-time setup before a build that would fail at the end.
+    unless profile_installed?(PROFILE, "#{TEAM_ID}.#{BUNDLE_ID}")
+      UI.user_error!("The #{PROFILE} App Store profile for #{BUNDLE_ID} is not installed; see docs/ios.md")
+    end
+    if upload && !File.executable?("/usr/local/bin/board-upload")
+      UI.user_error!("board-upload is not installed; run: sudo ios/upload-broker/install-upload")
+    end
+
+    # Build exactly what is on GitHub, whatever the local checkout looks like.
+    repo = sh("git", "rev-parse", "--show-toplevel", log: false).strip
+    sh("git", "-C", repo, "fetch", "origin", "refs/heads/#{branch}")
+    commit = sh("git", "-C", repo, "rev-parse", "FETCH_HEAD", log: false).strip
+
+    # The commit count is normally a new build number. If App Store Connect
+    # already has it, set a higher one with BUILD_NUMBER.
+    build = ENV["BUILD_NUMBER"] || sh("git", "-C", repo, "rev-list", "--count", commit, log: false).strip
+
+    FileUtils.mkdir_p(BUILDS_DIR)
+    output_dir = upload ? BUILDS_DIR : Dir.mktmpdir("board-beta-ipa")
+    worktree = Dir.mktmpdir("board-beta")
+    sh("git", "-C", repo, "worktree", "add", "--detach", worktree, commit)
+    begin
+      # security prompts on the terminal, so the password never passes through
+      # fastlane. The keychain is locked again below, whatever happens.
+      system("security", "unlock-keychain", SIGNING_KEYCHAIN) or
+        UI.user_error!("Could not unlock #{SIGNING_KEYCHAIN}")
+
+      # Archived unsigned and signed on export, which needs a distribution
+      # profile only, not a registered device. The app has no entitlements of
+      # its own; if it gains any, the archive has to carry them into the export.
+      project = File.join(worktree, "ios/Board.xcodeproj")
+      archive = File.join(worktree, "build/Board.xcarchive")
+      build_app(
+        project: project,
+        scheme: SCHEME,
+        skip_package_ipa: true,
+        skip_profile_detection: true,
+        xcargs: "CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CURRENT_PROJECT_VERSION=#{build}",
+        derived_data_path: File.join(worktree, "build/dd"),
+        archive_path: archive
+      )
+      ipa = build_app(
+        project: project,
+        scheme: SCHEME,
+        skip_build_archive: true,
+        archive_path: archive,
+        export_method: "app-store",
+        export_options: {
+          signingStyle: "manual",
+          teamID: TEAM_ID,
+          signingCertificate: "Apple Distribution",
+          provisioningProfiles: { BUNDLE_ID => PROFILE },
+          manageAppVersionAndBuildNumber: true
+        },
+        skip_profile_detection: true,
+        output_directory: output_dir,
+        output_name: "Board-#{build}"
+      )
+    ensure
+      system("security", "lock-keychain", SIGNING_KEYCHAIN)
+      sh("git", "-C", repo, "worktree", "remove", "--force", worktree)
+    end
+
+    # Name the build by the number it actually carries.
+    build = get_ipa_info_plist_value(ipa: ipa, key: "CFBundleVersion")
+    renamed = File.join(File.dirname(ipa), "Board-#{build}.ipa")
+    File.rename(ipa, renamed) unless renamed == ipa
+    ipa = renamed
+
+    if upload
+      # The App Store Connect key stays root-only; the broker uploads with it.
+      sh("board-upload", ipa)
+      UI.success("Board build #{build} (#{commit[0, 7]}) uploaded to TestFlight")
+    else
+      UI.success("Board build #{build} (#{commit[0, 7]}) built at #{ipa}")
+    end
+  end
+end

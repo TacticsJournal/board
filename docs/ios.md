@@ -49,8 +49,32 @@ If `testLandscape` times out waiting for the screen to turn, restart the simulat
 - Project images are shared as separate PNGs, not a zip.
 - Links to Board open in the browser. To open one in the app, paste it under Settings > Move to another device. Opening them straight in the app needs Associated Domains, which needs the signing team and a file on board.tacticsjournal.com.
 
+## TestFlight
+
+```bash
+ios/beta                # build main and upload it for internal testers
+ios/beta branch:NAME    # build another branch instead, without merging it
+ios/beta upload:false   # only build it, into a temporary folder
+```
+
+Run it in a terminal, because it asks for the signing keychain's password. It builds what is on GitHub, in a temporary worktree, whatever the local checkout looks like. The build number is the branch's commit count. If App Store Connect already has that number, run `BUILD_NUMBER=… ios/beta` with a higher one. The version is `MARKETING_VERSION` in `ios/project.yml`; run `npm run ios:project` after changing it.
+
+The archive is built unsigned and signed on export, so it needs no registered device. Signing uses the Apple Distribution certificate in Divernote's `divernote-signing.keychain` and an App Store profile named **Board**.
+
+The upload goes through `board-upload`, so the App Store Connect key never leaves its root-only file in `/etc/agent-secrets`, the one `divernote-upload` reads. It only accepts a `com.tacticsjournal.board` build in `~/board-builds`.
+
+Set up once:
+
+1. On developer.apple.com, register the App ID if it isn't there: Identifiers → + → App IDs → App, Explicit bundle ID `com.tacticsjournal.board`, with no extra capabilities.
+2. Make the profile: Profiles → + → App Store Connect → `com.tacticsjournal.board` → the Apple Distribution certificate. Name it `Board`, download it and double-click it.
+3. In App Store Connect, create an iOS app record for `com.tacticsjournal.board`. Its name must be free on the App Store; the name under the icon stays Board.
+4. In that app's TestFlight tab, add an internal group with automatic distribution and add the testers.
+5. Install the upload command: `sudo ios/upload-broker/install-upload`.
+
+Internal testing skips Beta App Review. Builds expire after 90 days.
+
 ## App Store details
 
 - `PrivacyInfo.xcprivacy` lists what Feedback and Copy link send. Update it, and the App Store privacy answers, when that changes.
 - The app has no accounts and no purchases. Every feature is free.
-- Not set up yet: signing, TestFlight, and an App Store Connect record for `com.tacticsjournal.board`.
+- The App Store listing is not set up yet.
