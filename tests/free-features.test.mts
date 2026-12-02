@@ -122,7 +122,7 @@ test('the board header keeps the canonical Tactics Journal links in order', () =
   const names = (block: string) =>
     [...block.matchAll(/<a[^>]*>([^<]+)<\/a>/g)].map((m) => m[1].trim())
 
-  const site = ['Home', 'Community', 'Board', 'AMA', 'About', 'Follow', 'Contact', 'Key']
+  const site = ['Home', 'Board', 'About', 'Follow', 'Contact', 'Key']
   const boardNav = names(main.match(/<nav class="site-nav"[\s\S]*?<\/nav>/)?.[0] ?? '')
   assert.deepEqual(boardNav, site)
 
