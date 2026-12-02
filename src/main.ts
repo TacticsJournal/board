@@ -662,9 +662,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
     </a>
     <nav class="site-nav" aria-label="Primary">
       <a href="https://tacticsjournal.com/">Home</a>
-      <a href="https://tacticsjournal.com/community/">Community</a>
       <a href="https://board.tacticsjournal.com/">Board</a>
-      <a href="https://tacticsjournal.com/ama/">AMA</a>
       <span class="site-nav-divider"></span>
       <a href="https://tacticsjournal.com/about/">About</a>
       <a href="https://tacticsjournal.com/follow/">Follow</a>
@@ -701,9 +699,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
         <div class="site-menu-panel">
           <div class="site-menu-primary">
             <a href="https://tacticsjournal.com/">Home</a>
-            <a href="https://tacticsjournal.com/community/">Community</a>
             <a href="https://board.tacticsjournal.com/">Board</a>
-            <a href="https://tacticsjournal.com/ama/">AMA</a>
           </div>
           <div class="site-menu-divider" aria-hidden="true"></div>
           <div class="site-menu-secondary">
