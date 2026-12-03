@@ -31,7 +31,6 @@ import {
 } from './background-library.ts'
 import type { BackgroundKind, BackgroundMeta } from './backgrounds.ts'
 import { decodeImageFile, importBroadcastShots, shotImportMessage } from './broadcast-import.ts'
-import { createTabPresence } from './tab-presence'
 import { IS_NATIVE_APP, nativeShareFile } from './native'
 import * as entitlements from './entitlements'
 import {
@@ -973,8 +972,6 @@ window.addEventListener('orientationchange', () => {
   refitBoard()
   window.setTimeout(refitBoard, 300)
 })
-/** Installed once the two-tab notice is set up; a no-op keeps board switches safe during boot. */
-let tabBoardChanged = () => {}
 const importer = new ImportPanel(store, document.body)
 const saves = new SavesPanel(store, document.body)
 recoverCategorySnapshots()
@@ -5303,7 +5300,6 @@ function loadBoardIntoEditor(scene: Scene) {
   swappingScene = false
   renderBoardNote()
   syncPreviousBoard()
-  tabBoardChanged()
   syncSlides()
 }
 
@@ -8945,28 +8941,6 @@ saves.onExternalConflict = (_name, state) => {
       <button data-banner="conflict-keep">Keep mine</button>
     </span>`, 'warn')
 }
-
-/* ----- the same board open in two tabs -----
- *
- * Tabs in one browser share the same local storage, and a move in one only
- * reaches the other once it is saved. Say so. Nothing here leaves the browser.
- */
-const TAB_BANNER = 'other-tab'
-const tabPresence = createTabPresence({
-  tabId: `tab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
-  onChange: (duplicate) => {
-    if (duplicate) {
-      showBanner(`<p data-banner-kind="${TAB_BANNER}">This board is also open in another tab. Moves made there only show here once they're saved. Close the other tab to keep working in one place.</p>
-        <span class="appBannerActions"><button data-banner="dismiss">Dismiss</button></span>`, 'warn')
-    } else if (appBanner.querySelector(`[data-banner-kind="${TAB_BANNER}"]`)) hideBanner()
-  },
-})
-const announceTab = () => tabPresence.setBoard(saves.currentBoardId())
-window.addEventListener('pagehide', () => tabPresence.leave())
-window.addEventListener('pageshow', (event) => { if (event.persisted) announceTab() })
-announceTab()
-
-tabBoardChanged = announceTab
 
 // Protect unsaved work: save the current board before the page unloads
 // (tab close, navigation, refresh). The beforeunload handler persists
