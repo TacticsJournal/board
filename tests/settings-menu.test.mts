@@ -71,7 +71,7 @@ test('Agents and Help keep every destination discoverable, with no account rows'
   const help = root.slice(helpStart)
   assert.match(help, /data-goto="howto"[\s\S]*?>How to use</)
   assert.match(help, /data-goto="about"[\s\S]*?>Privacy, data and terms</)
-  assert.match(help, /BOARD_SELF_HOSTED \? '' : `<button class="setItem" data-goto="feedback">[\s\S]*?>Feedback</)
+  assert.doesNotMatch(main, /data-goto="feedback"|data-pane="feedback"|FEEDBACK_ENDPOINT/)
   assert.equal(occurrences(help, 'data-goto="howto"'), 1)
   assert.equal(occurrences(help, 'data-goto="about"'), 1)
 })
