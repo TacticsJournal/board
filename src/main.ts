@@ -7032,11 +7032,6 @@ settingsEl.innerHTML = `
           <span class="setItemLabel">Self-host</span>
           ${icon('chevron-right', 'ic setChev')}
         </button>
-        ${BOARD_SELF_HOSTED ? '' : `<button class="setItem" data-goto="feedback">
-          ${icon('message-report')}
-          <span class="setItemLabel">Feedback</span>
-          ${icon('chevron-right', 'ic setChev')}
-        </button>`}
       </div>
     </div>
     <div class="setPane hidden" data-pane="howto">
@@ -7057,7 +7052,7 @@ settingsEl.innerHTML = `
       <div class="setTutorial">
         <strong>Privacy, data, copyright and use</strong>
         <p><b>Your boards stay here.</b> Board is free and has no accounts. Projects, boards, backgrounds, fonts, assets and settings are kept in this browser's own storage and are never sent to Tactics Journal. Clearing this site's data in your browser deletes them, so use Move to another device to keep a copy as a file.</p>
-        ${BOARD_SELF_HOSTED ? '' : '<p><b>What leaves this browser.</b> Copy link sends the board or project you chose, with a preview image for a board, to Tactics Journal, which keeps it for 24 hours so the link can open. Feedback sends the name, email, issue, device, browser and page you submit. None of these requests carry cookies, and Board sets no cookies of its own.</p>'}
+        ${BOARD_SELF_HOSTED ? '' : '<p><b>What leaves this browser.</b> Copy link sends the board or project you chose, with a preview image for a board, to Tactics Journal, which keeps it for 24 hours so the link can open. It carries no cookies, and Board sets no cookies of its own.</p>'}
         <p><b>Privacy.</b> Board collects no usage data. There is no analytics, telemetry, advertising, or tracking.</p>
         <p><b>Data sources.</b> Team search and kit colors use TheSportsDB public API. Squad names, shirt numbers and positions are read from current squad sections on Wikipedia through the Wikipedia API. Third-party data may be incomplete, delayed or inaccurate; verify it before publishing.</p>
         <p><b>Copyright.</b> Except for identified third-party materials, the software and bundled assets are available under the MIT license. Club names, player names, colors and other source data remain the property of their respective owners and data providers. Tactics Journal and Tactics Board names and logos are reserved trademarks.</p>
@@ -7093,7 +7088,7 @@ settingsEl.innerHTML = `
         </div>
         <div class="setItem setItemStatic selfHostFact">
           ${icon('lock')}
-          <span class="setItemLabel">Copy link and Feedback use Tactics Journal-operated services, so a self-host build does not provide them. Export and Move to another device work the same.</span>
+          <span class="setItemLabel">Copy link uses a Tactics Journal-operated service, so a self-host build does not provide it. Export and Move to another device work the same.</span>
         </div>
         <div class="setItem setItemStatic selfHostFact">
           ${icon('copyright')}
@@ -7155,39 +7150,6 @@ settingsEl.innerHTML = `
     <div class="setPane hidden" data-pane="skill"></div>
     <div class="setPane hidden" data-pane="official"></div>
     ${BOARD_SELF_HOSTED ? '<div class="setPane hidden" data-pane="extension"></div>' : ''}
-    <div class="setPane hidden" data-pane="feedback">
-      <div class="feedbackIntro">
-        <h3>Tell me what happened</h3>
-        <p>Describe the problem and what you expected to happen.</p>
-      </div>
-      <form class="feedbackForm" data-feedback-form novalidate>
-        <div class="feedbackField">
-          <label class="feedbackLabel" for="fb-name">Name</label>
-          <input class="feedbackInput" id="fb-name" type="text" name="name" data-feedback-name autocomplete="name" maxlength="120" required placeholder="Your name">
-        </div>
-        <div class="feedbackField">
-          <label class="feedbackLabel" for="fb-email">Email</label>
-          <input class="feedbackInput" id="fb-email" type="email" name="email" data-feedback-email autocomplete="email" inputmode="email" maxlength="254" required placeholder="you@example.com">
-        </div>
-        <div class="feedbackField">
-          <label class="feedbackLabel" for="fb-issue">What's the issue?</label>
-          <textarea class="feedbackInput feedbackTextarea" id="fb-issue" name="issue" data-feedback-issue maxlength="4000" rows="6" required placeholder="What happened? What did you expect?"></textarea>
-        </div>
-        <div class="feedbackRow">
-          <div class="feedbackField">
-            <label class="feedbackLabel" for="fb-device">Device</label>
-            <input class="feedbackInput" id="fb-device" type="text" name="device" maxlength="120" required placeholder="For example, iPhone 15 or MacBook Pro">
-          </div>
-          <div class="feedbackField">
-            <label class="feedbackLabel" for="fb-browser">Browser</label>
-            <input class="feedbackInput" id="fb-browser" type="text" name="browser" maxlength="120" required placeholder="For example, Safari 18 or Chrome 131">
-          </div>
-        </div>
-        <input class="feedbackHoneypot" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <button class="feedbackSubmit" type="submit">Send feedback</button>
-        <p class="feedbackStatus" data-feedback-status role="status" aria-live="polite"></p>
-      </form>
-    </div>
     <div class="setPane hidden" data-pane="teams"></div>
     <div class="setPane hidden" data-pane="pitch">
       <div class="setGroupHead">Background</div>
@@ -7259,7 +7221,7 @@ settingsEl.querySelector('[data-pane="teams"]')!.appendChild(teams.el)
 settingsEl.querySelector('[data-saves-host]')!.appendChild(saves.el)
 
 /** Settings is one list plus push screens; every screen but root has a back arrow. */
-type SetScreen = 'root' | 'teams' | 'pitch' | 'boards' | 'tools' | 'skills' | 'skill' | 'official' | 'extension' | 'howto' | 'about' | 'feedback' | 'assets' | 'self-host'
+type SetScreen = 'root' | 'teams' | 'pitch' | 'boards' | 'tools' | 'skills' | 'skill' | 'official' | 'extension' | 'howto' | 'about' | 'assets' | 'self-host'
 
 const SCREEN_TITLES: Record<SetScreen, string> = {
   root: 'Settings',
@@ -7274,7 +7236,6 @@ const SCREEN_TITLES: Record<SetScreen, string> = {
   extension: 'Extension',
   howto: 'How to use',
   about: 'Privacy and data',
-  feedback: 'Feedback',
   'self-host': 'Self-host',
 }
 
@@ -8003,86 +7964,6 @@ settingsEl.addEventListener('click', (e) => {
   if (target.closest('[data-asset-add]')) openAssetPicker(shelfCat as AssetCategory)
 })
 
-/* ----- feedback -----
- *
- * One plain form posted to tacticsjournal.com. It carries what the reader
- * typed (name, email, issue, device, browser) and the page it was sent from,
- * as origin and path only: never the query or hash, which can hold a link id.
- * No cookies or referrer go with it. */
-const FEEDBACK_ENDPOINT = 'https://tacticsjournal.com/api/feedback'
-let feedbackSending = false
-
-function setFeedbackStatus(text: string, isError: boolean) {
-  const status = settingsEl.querySelector<HTMLElement>('[data-feedback-status]')
-  if (!status) return
-  status.textContent = text
-  status.classList.toggle('feedbackStatusError', isError)
-  if (isError) {
-    status.tabIndex = -1
-    status.focus()
-  } else {
-    status.removeAttribute('tabindex')
-  }
-}
-
-/** The sheet stays open after a send; only the form body becomes the receipt. */
-function showFeedbackSent(form: HTMLFormElement) {
-  form.textContent = ''
-  const sent = document.createElement('div')
-  sent.className = 'feedbackSent'
-  const head = document.createElement('h3')
-  head.textContent = 'Feedback sent'
-  const text = document.createElement('p')
-  text.textContent = "Thank you for the feedback! We'll send you an email soon if we have questions or make any changes."
-  sent.appendChild(head)
-  sent.appendChild(text)
-  form.appendChild(sent)
-}
-
-settingsEl.addEventListener('submit', (e) => {
-  const form = (e.target as HTMLElement).closest('[data-feedback-form]') as HTMLFormElement | null
-  if (!form) return
-  e.preventDefault()
-  if (feedbackSending) return
-  if (!form.reportValidity()) return
-  const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')
-  const values = new FormData(form)
-  const payload = {
-    name: String(values.get('name') ?? ''),
-    email: String(values.get('email') ?? ''),
-    issue: String(values.get('issue') ?? ''),
-    device: String(values.get('device') ?? ''),
-    browser: String(values.get('browser') ?? ''),
-    website: String(values.get('website') ?? ''),
-    page_url: window.location.origin + window.location.pathname,
-  }
-  feedbackSending = true
-  if (button) { button.disabled = true; button.textContent = 'Sending...' }
-  setFeedbackStatus('Sending...', false)
-  fetch(FEEDBACK_ENDPOINT, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'omit',
-    referrerPolicy: 'no-referrer',
-    body: JSON.stringify(payload),
-  })
-    .then(async (res) => {
-      const data = await res.json().catch(() => null) as { error?: string; detail?: string } | null
-      if (!res.ok) throw new Error((data && (data.error || data.detail)) || `Could not send feedback (${res.status}).`)
-      showFeedbackSent(form)
-    })
-    .catch((err: unknown) => {
-      const raw = err instanceof Error ? err.message : String(err)
-      // a network failure reads as "Failed to fetch", which explains nothing
-      const message = /failed to fetch/i.test(raw)
-        ? 'Could not send feedback. Check your connection and try again.'
-        : raw
-      if (button) { button.disabled = false; button.textContent = 'Send feedback' }
-      setFeedbackStatus(message, true)
-    })
-    .finally(() => { feedbackSending = false })
-})
-
 function openSettings(target: SetScreen = 'root') {
   renderPitchSeg()
   setNote('')
@@ -8098,12 +7979,6 @@ function closeSettings() {
   settingsEl.classList.add('hidden')
 }
 function setNote(s: string) { (settingsEl.querySelector('[data-set-note]') as HTMLElement).textContent = s }
-
-function openDeepLinkedPanel() {
-  const params = new URLSearchParams(window.location.search)
-  const target = (params.get('panel') || params.get('tab') || window.location.hash.slice(1)).toLowerCase()
-  if (target === 'feedback') openSettings('feedback')
-}
 
 teams.onOpen = () => openSettings('teams')
 teams.onClose = closeSettings
@@ -8172,7 +8047,6 @@ window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change',
   if (saved === 'system') setThemeResolved(prefersDark(), 'system')
 })
 
-openDeepLinkedPanel()
 
 /* ----- pitch style picker ----- */
 

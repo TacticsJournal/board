@@ -15,7 +15,6 @@ Every feature is free: every pitch style, custom backgrounds and assets, reusabl
 The hosted Board talks to Tactics Journal only when you ask it to, and never with cookies:
 
 - **Copy link** sends the board or project you chose, with a preview image for a single board, to Tactics Journal. The copy is kept for 24 hours so the link can open, then it expires.
-- **Feedback** sends the name, email, issue, device, browser, and page (origin and path only) you submit.
 - **Site search** in the header sends the words you search for.
 - **Aggregate counters** record editor opens and exports by format. They carry no IP address, visitor ID, URL, referrer, cookies, or free text.
 
@@ -25,7 +24,7 @@ Board sets no cookies, uses no third-party analytics, and sells nothing.
 
 A self-host build has every local editing and export feature. Boards, backgrounds, and uploaded assets stay in that browser profile. Board does not send them to a server.
 
-Self-hosting does not include Copy link, Feedback, site search, or the aggregate counters, because those use Tactics Journal-operated services. Team search can still contact TheSportsDB and Wikipedia from the browser.
+Self-hosting does not include Copy link, site search, or the aggregate counters, because those use Tactics Journal-operated services. Team search can still contact TheSportsDB and Wikipedia from the browser.
 
 ### Run the Docker image
 
@@ -117,7 +116,7 @@ Browser
          │
          ├── TheSportsDB and Wikipedia for optional team data
          └── Tactics Journal APIs in the hosted build only
-             (24-hour copy links, feedback, site search, aggregate counters)
+             (24-hour copy links, site search, aggregate counters)
 
 Vite self-host build → static dist/ → nginx, Docker, or another static server
 ```
