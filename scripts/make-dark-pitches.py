@@ -23,12 +23,19 @@ tacticsjournal.com shows it in dark mode: the book filled white inside its own
 outline, which keeps its own ink, with nothing behind it; the
 tacticsjournal.com wordmark set in white.
 
+The futsal court keeps its mark quiet in the centre circle: on a dark paper it
+is the real book (assets/brand/tj-book.png, white pages and dark lines) at a
+quarter strength, never the grey one turned over. Its dark court was drawn and
+approved by hand, so futsal_marked_dark.png is left alone here.
+
 PAPER must match PITCH_PAPER in src/pitches.ts: the board paints that colour
 behind the art while it loads.
 
 Needs Pillow and numpy. Run after any light pitch changes:
-  python3 scripts/make-dark-pitches.py
+  python3 scripts/make-dark-pitches.py                      every pitch
+  python3 scripts/make-dark-pitches.py futsal_marked.png    just that one
 """
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -45,11 +52,20 @@ ART = {
     'training_marked.jpeg': 'h',
     'sidebyside_marked.jpeg': 'side',
     'pitch.jpeg': 'h',
+    'futsal_marked.png': 'h',
 }
+# Art whose dark version is drawn by hand.
+HAND_DRAWN = {('futsal_marked.png', 'dark')}
 # The training mark is a grey watermark, so it is found by where it is rather
 # than by its colour: (x0, y0, x1, y1) as fractions of the art, and which part.
 GREY_MARKS = {
     'training_marked.jpeg': [((0.44, 0.39, 0.56, 0.59), 'book'), ((0.80, 0.895, 0.955, 0.94), 'word')],
+    'futsal_marked.png': [((0.825, 0.93, 0.97, 0.985), 'word')],
+}
+# A mark replaced by the real book, faded: the box the grey one is cleared from
+# as fractions of the art, the book's (x, y, size) in pixels, and its strength.
+FADED_BOOKS = {
+    'futsal_marked.png': ((0.455, 0.41, 0.545, 0.575), (718, 348, 164), 0.25),
 }
 # An 800-wide board exports at 2048 pixels; more than that is only weight.
 MAX_W = 2048
@@ -120,7 +136,17 @@ def dark_name(name: str, paper: str) -> str:
     return f'{name.rpartition(".")[0]}_{paper}.jpg'
 
 
-for name, layout in ART.items():
+def faded_book(out, name):
+    _, (x, y, size), strength = FADED_BOOKS[name]
+    art = Image.open(ROOT / 'assets/brand/tj-book.png').convert('RGBA').convert('RGBa')
+    art = np.asarray(art.resize((size, size), Image.LANCZOS), float)
+    at = (slice(y, y + size), slice(x, x + size))
+    cover = art[..., 3:] / 255
+    out[at] = out[at] * (1 - strength * cover) + strength * art[..., :3]
+
+
+for name in sys.argv[1:] or ART:
+    layout = ART[name]
     src = Image.open(PITCH / name).convert('L')
     scale = min(1.0, MAX_W / src.width)
     L = np.asarray(src.resize((round(src.width * scale), round(src.height * scale)), Image.LANCZOS) if scale < 1 else src, float)
@@ -155,8 +181,13 @@ for name, layout in ART.items():
             word[box] = True
 
     mark = book | word
+    if name in FADED_BOOKS:
+        fx0, fy0, fx1, fy1 = FADED_BOOKS[name][0]
+        mark[int(fy0 * h):int(fy1 * h), int(fx0 * w):int(fx1 * w)] = True
     a = np.where(mark, 0, (255 - L) / 255)
     for paper in PAPER:
+        if (name, paper) in HAND_DRAWN:
+            continue
         under = surface(paper, h, w, layout)
         if paper == 'cream':
             # light paper: the white art itself, every grey and the black mark
@@ -180,6 +211,8 @@ for name, layout in ART.items():
         if word.any():
             word_alpha = np.clip((255 - L) / (255 - L[word].min()), 0, 1)[..., None]
             out = np.where(word[..., None], under * (1 - word_alpha) + WHITE * word_alpha, out)
+        if name in FADED_BOOKS:
+            faded_book(out, name)
         target = PITCH / dark_name(name, paper)
         Image.fromarray(np.clip(out, 0, 255).astype('uint8')).save(target, quality=88, optimize=True)
         print(f'wrote {target.relative_to(ROOT)}')

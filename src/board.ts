@@ -1558,12 +1558,13 @@ export class Board {
       const attrs = { fontSize, fontStyle: 'bold', fontFamily: FONT, fill: scenePaper(scene) === 'steel' ? '#9aa1a8' : dark ? '#62656d' : '#b0b4ba', listening: false }
       const awayLift = style.awayCodeLift ?? 0
       const pad = Math.round(18 * (fontSize / 24))
+      const inset = style.codeInset ?? { x: pad, y: pad }
       const mk = (text: string, right: boolean) => {
         const t = new Konva.Text({ ...attrs, text: text.toUpperCase() })
         const top = right && awayAtTop
         const alignRight = right || awayAtTop
-        t.y(top ? pad : bh - pad - t.height() - (right ? awayLift : 0))
-        t.x(alignRight ? BOARD_W - pad - t.width() : pad)
+        t.y(top ? pad : bh - inset.y - t.height() - (right ? awayLift : 0))
+        t.x(alignRight ? BOARD_W - inset.x - t.width() : inset.x)
         layer.add(t)
       }
       if (m.home) mk(m.home, false)

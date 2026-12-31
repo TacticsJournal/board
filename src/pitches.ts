@@ -18,7 +18,7 @@
 export type PitchSpan = { min: number; max: number }
 export type PitchSurface = { x: PitchSpan[]; y: PitchSpan }
 
-export type PitchCategory = 'classic' | 'pitch' | 'vertical' | 'training' | 'sidebyside' | 'live' | 'custom' | string
+export type PitchCategory = 'classic' | 'pitch' | 'vertical' | 'training' | 'futsal' | 'sidebyside' | 'live' | 'custom' | string
 
 export type PitchStyle = {
   id: string
@@ -47,6 +47,9 @@ export type PitchStyle = {
   scoreboard?: { x: number; y: number; logo?: boolean }
   /** raise the away corner code (board px) clear of baked art */
   awayCodeLift?: number
+  /** where both corner codes sit, in from the side and up from the bottom
+      (board px), when the default lands on a drawn line */
+  codeInset?: { x: number; y: number }
   /** built-in sizes for new objects on this pitch */
   defaultSizes?: { player: number; name: number; label: number }
   /** one of the user's own saved backgrounds (backgrounds.ts), not our art */
@@ -62,6 +65,7 @@ export const PITCHES: PitchStyle[] = [
   { id: 'pitch-up', label: 'Vertical', src: new URL('../assets/pitch/pitch_up_marked.jpeg', import.meta.url).href, papers: { dark: new URL('../assets/pitch/pitch_up_marked_dark.jpg', import.meta.url).href, slate: new URL('../assets/pitch/pitch_up_marked_slate.jpg', import.meta.url).href, grass: new URL('../assets/pitch/pitch_up_marked_grass.jpg', import.meta.url).href, steel: new URL('../assets/pitch/pitch_up_marked_steel.jpg', import.meta.url).href, cream: new URL('../assets/pitch/pitch_up_marked_cream.jpg', import.meta.url).href }, boardH: 640, category: 'vertical', sides: 1, scoreboard: { x: 75, y: 133 }, surface: { x: [{ min: -0.00131, max: 1.00006 }], y: { min: -0.01198, max: 0.93594 } } },
   { id: 'full-pitch', label: 'Full Pitch', src: new URL('../assets/pitch/full_pitch_marked.png', import.meta.url).href, papers: { dark: new URL('../assets/pitch/full_pitch_marked_dark.jpg', import.meta.url).href, slate: new URL('../assets/pitch/full_pitch_marked_slate.jpg', import.meta.url).href, grass: new URL('../assets/pitch/full_pitch_marked_grass.jpg', import.meta.url).href, steel: new URL('../assets/pitch/full_pitch_marked_steel.jpg', import.meta.url).href, cream: new URL('../assets/pitch/full_pitch_marked_cream.jpg', import.meta.url).href }, boardH: 1066, category: 'fullpitch', sides: 1, scoreboard: { x: 75, y: 133 }, defaultSizes: { player: 15, name: 20, label: 23 }, surface: { x: [{ min: -0.00025, max: 0.999 }], y: { min: -0.00135, max: 1.00041 } } },
   { id: 'training', label: 'Training', src: new URL('../assets/pitch/training_marked.jpeg', import.meta.url).href, papers: { dark: new URL('../assets/pitch/training_marked_dark.jpg', import.meta.url).href, slate: new URL('../assets/pitch/training_marked_slate.jpg', import.meta.url).href, grass: new URL('../assets/pitch/training_marked_grass.jpg', import.meta.url).href, steel: new URL('../assets/pitch/training_marked_steel.jpg', import.meta.url).href, cream: new URL('../assets/pitch/training_marked_cream.jpg', import.meta.url).href }, boardH: 418, category: 'training', sides: 1, scoreboard: { x: 745, y: 86, logo: true }, awayCodeLift: 44, surface: { x: [{ min: 0.05563, max: 0.94312 }], y: { min: 0.11364, max: 0.88636 } } },
+  { id: 'futsal', label: 'Futsal', src: new URL('../assets/pitch/futsal_marked.png', import.meta.url).href, papers: { dark: new URL('../assets/pitch/futsal_marked_dark.png', import.meta.url).href, slate: new URL('../assets/pitch/futsal_marked_slate.jpg', import.meta.url).href, grass: new URL('../assets/pitch/futsal_marked_grass.jpg', import.meta.url).href, steel: new URL('../assets/pitch/futsal_marked_steel.jpg', import.meta.url).href, cream: new URL('../assets/pitch/futsal_marked_cream.jpg', import.meta.url).href }, boardH: 436, category: 'futsal', sides: 1, scoreboard: { x: 698, y: 38 }, codeInset: { x: 40, y: 44 }, surface: { x: [{ min: 0.0375, max: 0.9625 }], y: { min: 0.06881, max: 0.91743 } } },
   { id: 'sidebyside', label: 'Two pitches', src: new URL('../assets/pitch/sidebyside_marked.jpeg', import.meta.url).href, papers: { dark: new URL('../assets/pitch/sidebyside_marked_dark.jpg', import.meta.url).href, slate: new URL('../assets/pitch/sidebyside_marked_slate.jpg', import.meta.url).href, grass: new URL('../assets/pitch/sidebyside_marked_grass.jpg', import.meta.url).href, steel: new URL('../assets/pitch/sidebyside_marked_steel.jpg', import.meta.url).href, cream: new URL('../assets/pitch/sidebyside_marked_cream.jpg', import.meta.url).href }, boardH: 533, category: 'sidebyside', sides: 2, scoreboard: { x: 400, y: 95 }, surface: { x: [{ min: 0.03315, max: 0.45372 }, { min: 0.54503, max: 0.9656 }], y: { min: 0.00646, max: 0.99354 } } },
   /* The old single-slot screenshot board. Every screenshot is a saved
      background now, so this is never offered; it stays so boards drawn on it
@@ -180,6 +184,12 @@ const PITCH_LINES: Record<string, PitchLines> = {
   'full-pitch': {
     x: [163, 292, 400, 508, 637],
     y: [56, 168, 533, 899, 1010],
+  },
+  // goal lines, both penalty areas, both second penalty spots, halfway;
+  // touchlines, the three dashed lanes
+  futsal: {
+    x: [30, 141, 215, 400, 585, 659, 770],
+    y: [30, 122.5, 215, 307.5, 400],
   },
   sidebyside: {
     x: [96, 150, 240, 295, 401, 504, 560, 650, 705],
