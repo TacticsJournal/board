@@ -79,7 +79,7 @@ The Vite development and preview servers listen on all interfaces. Do not expose
 
 - Add players, the ball, arrows, zones, text, cones, goals, icons, a score, a clock, a date, and team details.
 - Load a real squad with its kit colors or start from a blank pitch.
-- Use horizontal, vertical, live, training, and two-pitch layouts, or draw over your own background.
+- Use horizontal, vertical, live, training, futsal, and two-pitch layouts, or draw over your own background.
 - Group objects, save reusable selections, add custom assets, and keep notes with each board.
 - Copy boards into a sequence, set the time between them, and export the project as separate images, a GIF, or a video.
 - Import a match screenshot, detect or mark player positions, set the four pitch corners, and map the positions onto a clean board.

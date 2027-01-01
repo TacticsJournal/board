@@ -15,6 +15,12 @@ nothing at all. An entry missing a title or a valid date is skipped, and a
 file that cannot be read leaves the list empty rather than failing a build.
 -->
 
+## Futsal court
+Date: 2026-12-31
+Tag: New
+
+A futsal court is now one of the pitches in Settings, Pitch, on every background from White to Grass.
+
 ## Cream and Steel backgrounds
 Date: 2026-11-10
 Tag: New

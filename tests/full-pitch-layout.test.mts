@@ -102,7 +102,7 @@ test('an eleven on the full pitch runs up the board, not across it', () => {
 })
 
 test('the other boards lay an eleven out exactly as they did', () => {
-  for (const [id, h] of [['pitch', 618], ['pitch-up', 640], ['training', 418], ['sidebyside', 533]] as const) {
+  for (const [id, h] of [['pitch', 618], ['pitch-up', 640], ['training', 418], ['futsal', 436], ['sidebyside', 533]] as const) {
     for (const isAway of [false, true]) {
       for (const slot of SLOTS) {
         const d = depth(slot.x, isAway)
@@ -137,12 +137,13 @@ test('the corner codes sit at opposite ends of a full pitch, and are readable', 
 test('the board draws both codes from that one rule', () => {
   const overlay = board.slice(board.indexOf('if (m.showTeams) {'), board.indexOf('if (m.showScoreboard && live)'))
   assert.match(overlay, /const \{ fontSize, awayAtTop \} = teamCodeStyle\(scene\.pitch, bh\)/)
+  assert.match(overlay, /const inset = style\.codeInset \?\? \{ x: pad, y: pad \}/)
   assert.match(overlay, /const top = right && awayAtTop/)
   assert.match(overlay, /const alignRight = right \|\| awayAtTop/)
-  assert.match(overlay, /t\.y\(top \? pad : bh - pad - t\.height\(\) - \(right \? awayLift : 0\)\)/)
+  assert.match(overlay, /t\.y\(top \? pad : bh - inset\.y - t\.height\(\) - \(right \? awayLift : 0\)\)/)
   // A full pitch keeps both codes on the right, at opposite ends. Other
   // pitches keep the home code on the left and the away code on the right.
-  assert.match(overlay, /t\.x\(alignRight \? BOARD_W - pad - t\.width\(\) : pad\)/)
+  assert.match(overlay, /t\.x\(alignRight \? BOARD_W - inset\.x - t\.width\(\) : inset\.x\)/)
 })
 
 test('main places an eleven through the shared pitch map, not its own maths', () => {
